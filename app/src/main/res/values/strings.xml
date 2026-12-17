@@ -1,0 +1,13 @@
+<resources>
+    <string name="app_name">Moto Dashboard</string>
+    <string name="widget_label_speedometer">Moto: Speedometer &amp; Trip</string>
+    <string name="widget_label_map">Moto: Map &amp; Location</string>
+    <string name="widget_label_media">Moto: Media Control</string>
+    <string name="widget_label_clock">Moto: Clock</string>
+    <string name="widget_label_weather">Moto: Weather &amp; POP</string>
+    <string name="widget_label_compass">Moto: Compass</string>
+    <string name="widget_label_battery">Moto: Battery</string>
+    <string name="widget_label_speed_dial">Moto: Speed Dial</string>
+    <string name="widget_label_tasker">Moto: Tasker Actions</string>
+    <string name="widget_label_rider_info">Moto: Rider Info</string>
+</resources>
