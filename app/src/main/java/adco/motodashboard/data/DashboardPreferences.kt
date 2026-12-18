@@ -84,9 +84,9 @@ class DashboardPreferences(private val context: Context) {
         context.dataStore.edit { preferences ->
             preferences[ACCENT_COLOR_KEY] = colorInt
         }
-        // Sync to widget prefs so widgets can read the accent color
+        // Sync to widget prefs using commit() instead of apply() for immediate sync
         context.getSharedPreferences("moto_dashboard_widget_prefs", Context.MODE_PRIVATE)
-            .edit().putInt("accent_color", colorInt).apply()
+            .edit().putInt("accent_color", colorInt).commit()
     }
 
     suspend fun setWidgetEnabled(widgetId: String, enabled: Boolean) {

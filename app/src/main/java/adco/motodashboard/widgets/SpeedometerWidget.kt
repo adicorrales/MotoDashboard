@@ -38,6 +38,9 @@ class SpeedometerWidget : GlanceAppWidget() {
         val speed = prefs.getInt("current_speed", 0)
         val trip = prefs.getFloat("trip_distance", 0f)
         val accentColor = prefs.getInt("accent_color", 0xFF00D2FF.toInt())
+        
+        // Debug log
+        android.util.Log.d("SpeedometerWidget", "Accent color: ${String.format("0x%08X", accentColor)}")
 
         provideContent {
             GlanceTheme {
