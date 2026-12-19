@@ -10,14 +10,17 @@
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:orientation="vertical"
-        android:gravity="center"
+        android:gravity="center_horizontal"
         android:background="@drawable/widget_clock_bg"
         android:padding="8dp">
 
         <TextView
             android:id="@+id/media_title"
-            android:layout_width="wrap_content"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:gravity="center"
+            android:maxLines="1"
+            android:ellipsize="end"
             android:textColor="#FFFFFF"
             android:textSize="15sp"
             android:textStyle="bold"
@@ -25,8 +28,11 @@
 
         <TextView
             android:id="@+id/media_artist"
-            android:layout_width="wrap_content"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:gravity="center"
+            android:maxLines="1"
+            android:ellipsize="end"
             android:textColor="#B0B0C0"
             android:textSize="12sp"
             android:text="Start playing music" />
@@ -34,43 +40,49 @@
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
-            android:orientation="horizontal"
-            android:gravity="center">
+            android:layout_marginTop="6dp"
+            android:orientation="horizontal">
 
-            <TextView
+            <ImageView
                 android:id="@+id/media_prev"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:padding="12dp"
-                android:textColor="#FFFFFF"
-                android:textSize="11sp"
-                android:text="⏮" />
+                android:layout_width="0dp"
+                android:layout_height="40dp"
+                android:layout_weight="1"
+                android:layout_marginEnd="4dp"
+                android:background="@drawable/widget_zone_bg"
+                android:src="@drawable/ic_media_prev"
+                android:scaleType="center"
+                android:contentDescription="Previous" />
 
-            <TextView
+            <ImageView
                 android:id="@+id/media_play"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:padding="12dp"
-                android:textColor="#FFFFFF"
-                android:textSize="11sp"
-                android:text="⏵" />
+                android:layout_width="0dp"
+                android:layout_height="40dp"
+                android:layout_weight="1"
+                android:layout_marginStart="2dp"
+                android:layout_marginEnd="2dp"
+                android:background="@drawable/widget_zone_bg"
+                android:src="@drawable/ic_media_play"
+                android:scaleType="center"
+                android:contentDescription="Play/Pause" />
 
-            <TextView
+            <ImageView
                 android:id="@+id/media_next"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:padding="12dp"
-                android:textColor="#FFFFFF"
-                android:textSize="11sp"
-                android:text="⏭" />
+                android:layout_width="0dp"
+                android:layout_height="40dp"
+                android:layout_weight="1"
+                android:layout_marginStart="4dp"
+                android:background="@drawable/widget_zone_bg"
+                android:src="@drawable/ic_media_next"
+                android:scaleType="center"
+                android:contentDescription="Next" />
         </LinearLayout>
 
         <TextView
             android:id="@+id/footer"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:paddingTop="8dp"
+            android:paddingTop="6dp"
             android:textColor="#00D2FF"
             android:textSize="11sp"
             android:textStyle="bold"

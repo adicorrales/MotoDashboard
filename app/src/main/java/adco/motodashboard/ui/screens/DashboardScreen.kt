@@ -1,10 +1,12 @@
 package adco.motodashboard.ui.screens
 
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.PowerManager
 import android.provider.Settings
+import adco.motodashboard.widgets.MediaNotificationListener
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -617,6 +619,68 @@ fun ConnectionTab(
             }
         }
 
+        // Notification access for now-playing title/artist
+        item {
+            val accessGranted = isNotificationAccessGranted(context)
+            Card(
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        "Now playing (song & artist)",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        if (accessGranted)
+                            "Notification access is enabled — the Media widget will show the current song and artist."
+                        else
+                            "Grant notification access so the Media widget can show the current song title and artist.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    if (accessGranted) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                Icons.Rounded.CheckCircle,
+                                contentDescription = null,
+                                tint = Color(0xFF00FF88),
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Text(
+                                "Enabled",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = Color(0xFF00FF88)
+                            )
+                        }
+                    } else {
+                        Button(
+                            onClick = { openNotificationAccess(context) },
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
+                        ) {
+                            Icon(
+                                Icons.Rounded.MusicNote,
+                                contentDescription = null,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text("Grant notification access")
+                        }
+                    }
+                }
+            }
+        }
+
         // BT device picker
         item {
             Card(
@@ -754,4 +818,25 @@ private fun requestIgnoreBatteryOptimizations(context: Context) {
         } catch (_: Exception) {
         }
     }
+}
+
+private fun openNotificationAccess(context: Context) {
+    try {
+        context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+    } catch (_: Exception) {
+        try {
+            context.startActivity(
+                Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                    .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+            )
+        } catch (_: Exception) {
+        }
+    }
+}
+
+private fun isNotificationAccessGranted(context: Context): Boolean {
+    val componentName = ComponentName(context, MediaNotificationListener::class.java)
+    val flat = Settings.Secure.getString(context.contentResolver, "enabled_notification_listeners")
+        ?: return false
+    return flat.contains(componentName.flattenToString())
 }

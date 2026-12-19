@@ -188,6 +188,10 @@ class RideStatusWidgetProvider : AppWidgetProvider() {
                 else -> 0xFFFF5555.toInt()                            // red: no fix / no permission
             }
 
+            val pendingReset = prefs.getLong("ride_reset_pending", 0L)
+            val resetArmed = pendingReset > 0L &&
+                    (System.currentTimeMillis() - pendingReset) < RideStatusResetReceiver.CONFIRM_WINDOW_MS
+
             for (id in appWidgetIds) {
                 val views = RemoteViews(context.packageName, R.layout.widget_ride_status)
                 views.setTextViewText(R.id.ride_max, "$maxSpeed")
@@ -195,8 +199,23 @@ class RideStatusWidgetProvider : AppWidgetProvider() {
                 views.setTextViewText(R.id.ride_gps, gpsStatus)
                 views.setTextColor(R.id.ride_gps, gpsColor)
                 applyAccent(views, accent)
+                if (resetArmed) {
+                    views.setTextViewText(R.id.footer, "TAP AGAIN TO RESET")
+                    views.setTextColor(R.id.footer, 0xFFFF5555.toInt())
+                }
+                views.setOnClickPendingIntent(R.id.border, resetPendingIntent(context))
                 appWidgetManager.updateAppWidget(id, views)
             }
+        }
+
+        private fun resetPendingIntent(context: Context): PendingIntent {
+            val intent = Intent(context, RideStatusResetReceiver::class.java)
+            return PendingIntent.getBroadcast(
+                context,
+                100,
+                intent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
         }
     }
 }
@@ -253,14 +272,16 @@ class MediaWidgetProvider : AppWidgetProvider() {
             val am = context.getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager
             val musicActive = am.isMusicActive
             val isPlaying = prefs.getBoolean("media_playing", musicActive)
-            val title = if (musicActive) "♪ Audio Active" else "No Audio"
-            val artist = if (musicActive) "Tap controls below" else "Start playing music"
+            // Song title/artist are populated by MediaNotificationListener when a
+            // media session is active; fall back to a neutral label otherwise.
+            val title = prefs.getString("media_title", null) ?: if (musicActive) "Audio" else "No Audio"
+            val artist = prefs.getString("media_artist", null) ?: if (musicActive) "" else "Start playing music"
 
             for (id in appWidgetIds) {
                 val views = RemoteViews(context.packageName, R.layout.widget_media)
                 views.setTextViewText(R.id.media_title, title)
                 views.setTextViewText(R.id.media_artist, artist)
-                views.setTextViewText(R.id.media_play, if (isPlaying) "⏸" else "⏵")
+                views.setImageViewResource(R.id.media_play, if (isPlaying) R.drawable.ic_media_pause else R.drawable.ic_media_play)
                 views.setOnClickPendingIntent(R.id.media_prev, mediaPendingIntent(context, 10, "MEDIA_PREV"))
                 views.setOnClickPendingIntent(R.id.media_play, mediaPendingIntent(context, 11, "MEDIA_PLAY_PAUSE"))
                 views.setOnClickPendingIntent(R.id.media_next, mediaPendingIntent(context, 12, "MEDIA_NEXT"))
