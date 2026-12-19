@@ -50,7 +50,8 @@ class MainActivity : ComponentActivity() {
                     onCompassModeChanged = { mode -> viewModel.setCompassDisplayMode(mode) },
                     onWeatherPopRefreshChanged = { minutes -> viewModel.setWeatherPopRefreshMinutes(minutes) },
                     onHibernationToggled = { enabled -> viewModel.setHibernationEnabled(enabled) },
-                    onMotoBtChanged = { address -> viewModel.setMotoBtAddress(address) }
+                    onMotoBtChanged = { address -> viewModel.setMotoBtAddress(address) },
+                    onForceServiceStart = { DashboardService.start(this) }
                 )
             }
         }

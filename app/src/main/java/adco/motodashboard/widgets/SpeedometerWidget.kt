@@ -15,6 +15,7 @@ import androidx.glance.appwidget.action.ActionCallback
 import androidx.glance.appwidget.action.actionRunCallback
 import androidx.glance.appwidget.cornerRadius
 import androidx.glance.appwidget.provideContent
+import androidx.glance.appwidget.state.getAppWidgetState
 import androidx.glance.background
 import androidx.glance.layout.Alignment
 import androidx.glance.layout.Box
@@ -26,6 +27,7 @@ import androidx.glance.layout.fillMaxWidth
 import androidx.glance.layout.height
 import androidx.glance.layout.padding
 import androidx.glance.layout.width
+import androidx.glance.state.PreferencesGlanceStateDefinition
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
@@ -33,18 +35,16 @@ import androidx.glance.unit.ColorProvider
 import java.util.Locale
 
 class SpeedometerWidget : GlanceAppWidget() {
+    override val stateDefinition = PreferencesGlanceStateDefinition
+
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val prefs = context.getSharedPreferences("moto_dashboard_widget_prefs", Context.MODE_PRIVATE)
-        val speed = prefs.getInt("current_speed", 0)
-        val trip = prefs.getFloat("trip_distance", 0f)
-        val accentColor = prefs.getInt("accent_color", 0xFF00D2FF.toInt())
-        
-        // Debug log
-        android.util.Log.d("SpeedometerWidget", "Accent color: ${String.format("0x%08X", accentColor)}")
+        val state = getAppWidgetState(context, PreferencesGlanceStateDefinition, id)
+        val speed = state[WidgetKeys.CURRENT_SPEED] ?: 0
+        val trip = state[WidgetKeys.TRIP_DISTANCE] ?: 0f
+        val accentColor = state[WidgetKeys.ACCENT_COLOR] ?: 0xFF00D2FF.toInt()
 
         provideContent {
             GlanceTheme {
-                // Border layer
                 Box(
                     modifier = GlanceModifier
                         .fillMaxSize()
@@ -52,7 +52,6 @@ class SpeedometerWidget : GlanceAppWidget() {
                         .cornerRadius(16.dp)
                         .padding(2.dp)
                 ) {
-                    // Content layer - top aligned, footer at bottom
                     Column(
                         modifier = GlanceModifier
                             .fillMaxSize()
@@ -62,7 +61,6 @@ class SpeedometerWidget : GlanceAppWidget() {
                         verticalAlignment = Alignment.Vertical.Top,
                         horizontalAlignment = Alignment.Horizontal.CenterHorizontally
                     ) {
-                        // Main speed value
                         Row(
                             horizontalAlignment = Alignment.Horizontal.CenterHorizontally,
                             verticalAlignment = Alignment.Vertical.Bottom
@@ -88,7 +86,6 @@ class SpeedometerWidget : GlanceAppWidget() {
 
                         Spacer(modifier = GlanceModifier.height(4.dp))
 
-                        // Trip bar
                         Row(
                             modifier = GlanceModifier
                                 .fillMaxWidth()
@@ -109,10 +106,8 @@ class SpeedometerWidget : GlanceAppWidget() {
                             )
                         }
 
-                        // Spacer pushes footer to bottom
                         Spacer(modifier = GlanceModifier.height(4.dp))
 
-                        // Footer (was header)
                         Text(
                             text = "SPEED",
                             style = TextStyle(

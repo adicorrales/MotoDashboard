@@ -20,16 +20,16 @@ import androidx.glance.appwidget.action.ActionCallback
 import androidx.glance.appwidget.action.actionRunCallback
 import androidx.glance.appwidget.cornerRadius
 import androidx.glance.appwidget.provideContent
+import androidx.glance.appwidget.state.getAppWidgetState
 import androidx.glance.background
 import androidx.glance.layout.Alignment
 import androidx.glance.layout.Box
 import androidx.glance.layout.Column
-import androidx.glance.layout.Spacer
-import androidx.glance.layout.fillMaxHeight
+import androidx.glance.layout.ContentScale
 import androidx.glance.layout.fillMaxSize
 import androidx.glance.layout.fillMaxWidth
-import androidx.glance.layout.height
 import androidx.glance.layout.padding
+import androidx.glance.state.PreferencesGlanceStateDefinition
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
@@ -38,19 +38,19 @@ import adco.motodashboard.service.MapImageFetcher
 import java.io.File
 
 class MapWidget : GlanceAppWidget() {
+    override val stateDefinition = PreferencesGlanceStateDefinition
+
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val prefs = context.getSharedPreferences("moto_dashboard_widget_prefs", Context.MODE_PRIVATE)
-        val lat = prefs.getFloat("latitude", 0f).toDouble()
-        val lng = prefs.getFloat("longitude", 0f).toDouble()
-        val gpsStatus = prefs.getString("gps_status", "SEARCHING...") ?: "SEARCHING..."
-        val accentColor = prefs.getInt("accent_color", 0xFF00D2FF.toInt())
-        
-        // Fetch map image if we have valid coordinates
+        val state = getAppWidgetState(context, PreferencesGlanceStateDefinition, id)
+        val lat = state[WidgetKeys.LATITUDE]?.toDouble() ?: 0.0
+        val lng = state[WidgetKeys.LONGITUDE]?.toDouble() ?: 0.0
+        val gpsStatus = state[WidgetKeys.GPS_STATUS] ?: "SEARCHING..."
+        val accentColor = state[WidgetKeys.ACCENT_COLOR] ?: 0xFF00D2FF.toInt()
+
         val mapImagePath = if (lat != 0.0 && lng != 0.0) {
             MapImageFetcher.fetchMapImage(context, lat, lng)
         } else null
-        
-        // Load bitmap if image exists
+
         val mapBitmap = mapImagePath?.let { path ->
             val file = File(path)
             if (file.exists()) BitmapFactory.decodeFile(path) else null
@@ -65,7 +65,6 @@ class MapWidget : GlanceAppWidget() {
                         .cornerRadius(16.dp)
                         .padding(2.dp)
                 ) {
-                    // Map image or placeholder - takes full space
                     if (mapBitmap != null) {
                         Box(
                             modifier = GlanceModifier
@@ -77,11 +76,12 @@ class MapWidget : GlanceAppWidget() {
                         ) {
                             Image(
                                 provider = ImageProvider(mapBitmap),
-                                contentDescription = "Map preview"
+                                contentDescription = "Map preview",
+                                modifier = GlanceModifier.fillMaxSize(),
+                                contentScale = ContentScale.Crop
                             )
                         }
                     } else {
-                        // Placeholder when no map available
                         Box(
                             modifier = GlanceModifier
                                 .fillMaxSize()
@@ -90,25 +90,16 @@ class MapWidget : GlanceAppWidget() {
                                 .clickable(actionRunCallback<OpenMapAction>()),
                             contentAlignment = Alignment.Center
                         ) {
-                            Column(
-                                horizontalAlignment = Alignment.Horizontal.CenterHorizontally
-                            ) {
-                                Text(
-                                    text = "🗺️",
-                                    style = TextStyle(fontSize = 32.sp)
-                                )
+                            Column(horizontalAlignment = Alignment.Horizontal.CenterHorizontally) {
+                                Text(text = "🗺️", style = TextStyle(fontSize = 32.sp))
                                 Text(
                                     text = if (lat != 0.0 && lng != 0.0) "Loading map..." else "Waiting for GPS...",
-                                    style = TextStyle(
-                                        color = ColorProvider(Color(0xFF808090)),
-                                        fontSize = 11.sp
-                                    )
+                                    style = TextStyle(color = ColorProvider(Color(0xFF808090)), fontSize = 11.sp)
                                 )
                             }
                         }
                     }
-                    
-                    // Footer overlay at bottom using padding
+
                     Column(
                         modifier = GlanceModifier
                             .fillMaxSize()
@@ -116,7 +107,6 @@ class MapWidget : GlanceAppWidget() {
                         verticalAlignment = Alignment.Vertical.Bottom,
                         horizontalAlignment = Alignment.Horizontal.CenterHorizontally
                     ) {
-                        // Semi-transparent background for footer
                         Column(
                             modifier = GlanceModifier
                                 .fillMaxWidth()
@@ -124,7 +114,6 @@ class MapWidget : GlanceAppWidget() {
                                 .padding(horizontal = 8.dp, vertical = 4.dp),
                             horizontalAlignment = Alignment.Horizontal.CenterHorizontally
                         ) {
-                            // GPS status
                             Text(
                                 text = gpsStatus,
                                 style = TextStyle(
@@ -133,19 +122,12 @@ class MapWidget : GlanceAppWidget() {
                                     fontWeight = FontWeight.Medium
                                 )
                             )
-                            
-                            // Coordinates (if available)
                             if (lat != 0.0 && lng != 0.0) {
                                 Text(
                                     text = "${String.format("%.4f", lat)}, ${String.format("%.4f", lng)}",
-                                    style = TextStyle(
-                                        color = ColorProvider(Color(0xFFB0B0C0)),
-                                        fontSize = 9.sp
-                                    )
+                                    style = TextStyle(color = ColorProvider(Color(0xFFB0B0C0)), fontSize = 9.sp)
                                 )
                             }
-
-                            // Footer
                             Text(
                                 text = "MAP · TAP TO OPEN",
                                 style = TextStyle(
@@ -167,13 +149,7 @@ class OpenMapAction : ActionCallback {
         val prefs = context.getSharedPreferences("moto_dashboard_widget_prefs", Context.MODE_PRIVATE)
         val lat = prefs.getFloat("latitude", 0f).toDouble()
         val lng = prefs.getFloat("longitude", 0f).toDouble()
-        
-        val uri = if (lat != 0.0 && lng != 0.0) {
-            "geo:$lat,$lng?q=$lat,$lng"
-        } else {
-            "geo:0,0?q=Current+Location"
-        }
-        
+        val uri = if (lat != 0.0 && lng != 0.0) "geo:$lat,$lng?q=$lat,$lng" else "geo:0,0?q=Current+Location"
         val intent = Intent(Intent.ACTION_VIEW, Uri.parse(uri)).apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }

@@ -19,6 +19,7 @@ import androidx.glance.appwidget.action.ActionCallback
 import androidx.glance.appwidget.action.actionRunCallback
 import androidx.glance.appwidget.cornerRadius
 import androidx.glance.appwidget.provideContent
+import androidx.glance.appwidget.state.getAppWidgetState
 import androidx.glance.background
 import androidx.glance.layout.Alignment
 import androidx.glance.layout.Box
@@ -30,18 +31,21 @@ import androidx.glance.layout.fillMaxWidth
 import androidx.glance.layout.height
 import androidx.glance.layout.padding
 import androidx.glance.layout.width
+import androidx.glance.state.PreferencesGlanceStateDefinition
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
 
 class SpeedDialWidget : GlanceAppWidget() {
+    override val stateDefinition = PreferencesGlanceStateDefinition
+
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val prefs = context.getSharedPreferences("moto_dashboard_widget_prefs", Context.MODE_PRIVATE)
-        val name1 = prefs.getString("speeddial_name_1", "Emergency") ?: "Emergency"
-        val name2 = prefs.getString("speeddial_name_2", "Home") ?: "Home"
-        val name3 = prefs.getString("speeddial_name_3", "Mechanic") ?: "Mechanic"
-        val accentColor = prefs.getInt("accent_color", 0xFF00D2FF.toInt())
+        val state = getAppWidgetState(context, PreferencesGlanceStateDefinition, id)
+        val name1 = state[WidgetKeys.SPEEDDIAL_NAME_1] ?: "Emergency"
+        val name2 = state[WidgetKeys.SPEEDDIAL_NAME_2] ?: "Home"
+        val name3 = state[WidgetKeys.SPEEDDIAL_NAME_3] ?: "Mechanic"
+        val accentColor = state[WidgetKeys.ACCENT_COLOR] ?: 0xFF00D2FF.toInt()
 
         provideContent {
             GlanceTheme {
@@ -61,17 +65,14 @@ class SpeedDialWidget : GlanceAppWidget() {
                         verticalAlignment = Alignment.Vertical.Top,
                         horizontalAlignment = Alignment.Horizontal.CenterHorizontally
                     ) {
-                        // Main content
                         contactRow(name1, actionRunCallback<DialContact1Action>())
                         Spacer(modifier = GlanceModifier.height(3.dp))
                         contactRow(name2, actionRunCallback<DialContact2Action>())
                         Spacer(modifier = GlanceModifier.height(3.dp))
                         contactRow(name3, actionRunCallback<DialContact3Action>())
 
-                        // Spacer pushes footer to bottom
                         Spacer(modifier = GlanceModifier.height(4.dp))
 
-                        // Footer (was header)
                         Text(
                             text = "SPEED DIAL",
                             style = TextStyle(

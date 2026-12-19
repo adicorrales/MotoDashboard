@@ -3,8 +3,6 @@ package adco.motodashboard.ui.viewmodel
 import android.app.Application
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
-import android.content.Intent
-import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import adco.motodashboard.data.DashboardPreferences
@@ -36,7 +34,6 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
     fun setAccentColor(colorInt: Int) {
         viewModelScope.launch {
             preferences.setAccentColor(colorInt)
-            // Force immediate refresh using AppWidgetManager
             forceImmediateRefresh()
         }
     }
@@ -81,49 +78,57 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     /**
-     * Force immediate refresh of all widgets using AppWidgetManager directly.
-     * This bypasses Glance's caching mechanism by sending explicit UPDATE broadcasts.
+     * Force immediate refresh of all native RemoteViews widgets.
      */
     private fun forceImmediateRefresh() {
         viewModelScope.launch {
             kotlinx.coroutines.delay(50)
-            
             val appWidgetManager = AppWidgetManager.getInstance(context)
-            
-            // Map of receiver classes
-            val receiverClasses = listOf(
-                SpeedometerWidgetReceiver::class.java,
-                ClockWidgetReceiver::class.java,
-                BatteryWidgetReceiver::class.java,
-                CompassWidgetReceiver::class.java,
-                MapWidgetReceiver::class.java,
-                MediaWidgetReceiver::class.java,
-                WeatherWidgetReceiver::class.java,
-                SpeedDialWidgetReceiver::class.java,
-                RiderInfoWidgetReceiver::class.java
-            )
-            
-            receiverClasses.forEach { receiverClass ->
-                try {
-                    val componentName = ComponentName(context, receiverClass)
-                    val widgetIds = appWidgetManager.getAppWidgetIds(componentName)
-                    
-                    if (widgetIds.isNotEmpty()) {
-                        android.util.Log.d("DashboardViewModel", 
-                            "Forcing refresh on ${receiverClass.simpleName}: ${widgetIds.size} instances")
-                        
-                        // Send explicit broadcast to force immediate update
-                        val intent = Intent(AppWidgetManager.ACTION_APPWIDGET_UPDATE).apply {
-                            component = componentName
-                            putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, widgetIds)
-                        }
-                        context.sendBroadcast(intent)
-                    }
-                } catch (e: Exception) {
-                    android.util.Log.e("DashboardViewModel", 
-                        "Failed to refresh ${receiverClass.simpleName}", e)
-                }
+
+            updateNative(appWidgetManager, ClockWidgetProvider::class.java) { ids ->
+                ClockWidgetProvider.updateClock(context, appWidgetManager, ids)
             }
+            updateNative(appWidgetManager, SpeedometerWidgetProvider::class.java) { ids ->
+                SpeedometerWidgetProvider.updateSpeedometer(context, appWidgetManager, ids)
+            }
+            updateNative(appWidgetManager, CompassWidgetProvider::class.java) { ids ->
+                CompassWidgetProvider.updateCompass(context, appWidgetManager, ids)
+            }
+            updateNative(appWidgetManager, MapWidgetProvider::class.java) { ids ->
+                MapWidgetProvider.updateMap(context, appWidgetManager, ids)
+            }
+            updateNative(appWidgetManager, RideStatusWidgetProvider::class.java) { ids ->
+                RideStatusWidgetProvider.updateRideStatus(context, appWidgetManager, ids)
+            }
+            updateNative(appWidgetManager, MediaWidgetProvider::class.java) { ids ->
+                MediaWidgetProvider.updateMedia(context, appWidgetManager, ids)
+            }
+            updateNative(appWidgetManager, BatteryWidgetProvider::class.java) { ids ->
+                BatteryWidgetProvider.updateBattery(context, appWidgetManager, ids)
+            }
+            updateNative(appWidgetManager, WeatherWidgetProvider::class.java) { ids ->
+                WeatherWidgetProvider.updateWeather(context, appWidgetManager, ids)
+            }
+            updateNative(appWidgetManager, SpeedDialWidgetProvider::class.java) { ids ->
+                SpeedDialWidgetProvider.updateSpeedDial(context, appWidgetManager, ids)
+            }
+        }
+    }
+
+    private fun updateNative(
+        appWidgetManager: AppWidgetManager,
+        providerClass: Class<*>,
+        updater: (IntArray) -> Unit
+    ) {
+        try {
+            val componentName = ComponentName(context, providerClass)
+            val ids = appWidgetManager.getAppWidgetIds(componentName)
+            if (ids.isNotEmpty()) {
+                updater(ids)
+            }
+        } catch (e: Exception) {
+            android.util.Log.e("DashboardViewModel",
+                "Failed to refresh ${providerClass.simpleName}", e)
         }
     }
 }

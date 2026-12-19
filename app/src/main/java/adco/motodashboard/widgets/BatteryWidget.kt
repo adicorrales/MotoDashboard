@@ -14,6 +14,7 @@ import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
 import androidx.glance.appwidget.cornerRadius
 import androidx.glance.appwidget.provideContent
+import androidx.glance.appwidget.state.getAppWidgetState
 import androidx.glance.background
 import androidx.glance.layout.Alignment
 import androidx.glance.layout.Box
@@ -22,13 +23,19 @@ import androidx.glance.layout.Spacer
 import androidx.glance.layout.fillMaxSize
 import androidx.glance.layout.height
 import androidx.glance.layout.padding
+import androidx.glance.state.PreferencesGlanceStateDefinition
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
 
 class BatteryWidget : GlanceAppWidget() {
+    override val stateDefinition = PreferencesGlanceStateDefinition
+
     override suspend fun provideGlance(context: Context, id: GlanceId) {
+        val state = getAppWidgetState(context, PreferencesGlanceStateDefinition, id)
+        val accentColor = state[WidgetKeys.ACCENT_COLOR] ?: 0xFF00D2FF.toInt()
+
         val batteryStatus: Intent? = try {
             context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
         } catch (_: Exception) { null }
@@ -38,8 +45,6 @@ class BatteryWidget : GlanceAppWidget() {
         val status = batteryStatus?.getIntExtra(BatteryManager.EXTRA_STATUS, -1) ?: -1
         val isCharging = status == BatteryManager.BATTERY_STATUS_CHARGING || status == BatteryManager.BATTERY_STATUS_FULL
         val statusText = if (isCharging) "⚡ Charging" else "🔋 Discharging"
-        val prefs = context.getSharedPreferences("moto_dashboard_widget_prefs", Context.MODE_PRIVATE)
-        val accentColor = prefs.getInt("accent_color", 0xFF00D2FF.toInt())
 
         provideContent {
             GlanceTheme {
@@ -59,7 +64,6 @@ class BatteryWidget : GlanceAppWidget() {
                         verticalAlignment = Alignment.Vertical.Top,
                         horizontalAlignment = Alignment.Horizontal.CenterHorizontally
                     ) {
-                        // Main content
                         Text(
                             text = "$batteryPct%",
                             style = TextStyle(
@@ -76,10 +80,8 @@ class BatteryWidget : GlanceAppWidget() {
                             )
                         )
 
-                        // Spacer pushes footer to bottom
-                        Spacer(modifier = GlanceModifier.height(4.dp))
+                        Spacer(modifier = GlanceModifier.height(8.dp))
 
-                        // Footer (was header)
                         Text(
                             text = "BATTERY",
                             style = TextStyle(

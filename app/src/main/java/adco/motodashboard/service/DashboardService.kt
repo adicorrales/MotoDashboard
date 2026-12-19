@@ -6,8 +6,10 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
+import android.appwidget.AppWidgetManager
 import android.bluetooth.BluetoothDevice
 import android.content.BroadcastReceiver
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
@@ -26,6 +28,7 @@ import androidx.core.app.ActivityCompat
 import androidx.core.app.NotificationCompat
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetManager
+import androidx.glance.appwidget.state.updateAppWidgetState
 import adco.motodashboard.MainActivity
 import adco.motodashboard.R
 import adco.motodashboard.service.MapImageFetcher
@@ -54,6 +57,7 @@ class DashboardService : Service(), SensorEventListener {
         const val PREFS_NAME = "moto_dashboard_widget_prefs"
 
         // Refresh intervals while riding
+        // Native RemoteViews widgets can update much more frequently than Glance.
         const val WIDGET_REFRESH_MS = 30_000L           // 30s
         const val WEATHER_REFRESH_MS = 30 * 60_000L     // 30min default
 
@@ -79,6 +83,7 @@ class DashboardService : Service(), SensorEventListener {
     private var locationCallback: LocationCallback? = null
     private var weatherJob: Job? = null
     private var widgetRefreshJob: Job? = null
+    private var lastCompassRefresh = 0L
 
     // ─── Broadcast receiver for BT disconnect / power changes ─────────────────
 
@@ -121,7 +126,9 @@ class DashboardService : Service(), SensorEventListener {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        android.util.Log.d("DashboardService", "=== Service starting ===")
         startForeground(NOTIFICATION_ID, buildNotification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION)
+        android.util.Log.d("DashboardService", "Foreground service started")
 
         // Register internal receivers for stop conditions
         val filter = IntentFilter().apply {
@@ -135,19 +142,26 @@ class DashboardService : Service(), SensorEventListener {
         }
 
         // Start all sensors immediately
+        android.util.Log.d("DashboardService", "Starting sensors...")
         startLocationUpdates()
         startCompassSensor()
+        android.util.Log.d("DashboardService", "Sensors started")
 
         // Start periodic refresh loops
         startWeatherLoop()
         startWidgetRefreshLoop()
+        android.util.Log.d("DashboardService", "Refresh loops started")
 
         // Initial weather fetch
         serviceScope.launch {
+            android.util.Log.d("DashboardService", "Fetching initial weather...")
             WeatherFetcher.fetch(this@DashboardService)
+            android.util.Log.d("DashboardService", "Initial weather fetched, refreshing widgets...")
             refreshWidgets()
+            android.util.Log.d("DashboardService", "Widgets refreshed")
         }
 
+        android.util.Log.d("DashboardService", "=== Service fully started ===")
         return START_NOT_STICKY // Don't restart if killed
     }
 
@@ -224,6 +238,7 @@ class DashboardService : Service(), SensorEventListener {
     }
 
     private fun processLocation(location: Location) {
+        android.util.Log.d("DashboardService", "Processing location: lat=${location.latitude}, lon=${location.longitude}, speed=${location.speed}")
         val editor = prefs.edit()
 
         // Speed (m/s → km/h)
@@ -231,6 +246,7 @@ class DashboardService : Service(), SensorEventListener {
             (location.speed * 3.6).toInt()
         } else 0
         editor.putInt("current_speed", speedKmh)
+        android.util.Log.d("DashboardService", "Speed: $speedKmh km/h")
 
         // Max speed
         val prevMax = prefs.getInt("max_speed", 0)
@@ -279,8 +295,6 @@ class DashboardService : Service(), SensorEventListener {
             MapImageFetcher.fetchMapImage(this@DashboardService, location.latitude, location.longitude)
             refreshWidgets()
         }
-
-        refreshWidgets()
     }
 
     private fun reverseGeocode(lat: Double, lon: Double): String? {
@@ -326,7 +340,12 @@ class DashboardService : Service(), SensorEventListener {
             .putInt("compass_heading_index", index)
             .apply()
 
-        refreshWidgets()
+        // Throttle compass refresh to every 5 seconds
+        val now = System.currentTimeMillis()
+        if (now - lastCompassRefresh > 5000) {
+            lastCompassRefresh = now
+            refreshWidgets()
+        }
     }
 
     override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
@@ -340,7 +359,9 @@ class DashboardService : Service(), SensorEventListener {
 
         weatherJob = serviceScope.launch {
             while (true) {
+                android.util.Log.d("DashboardService", "Waiting ${intervalMs}ms before next weather fetch")
                 delay(intervalMs)
+                android.util.Log.d("DashboardService", "Periodic weather fetch triggered")
                 WeatherFetcher.fetch(this@DashboardService)
                 refreshWidgets()
             }
@@ -352,35 +373,71 @@ class DashboardService : Service(), SensorEventListener {
     private fun startWidgetRefreshLoop() {
         widgetRefreshJob?.cancel()
         widgetRefreshJob = serviceScope.launch {
-            while (true) {
-                delay(WIDGET_REFRESH_MS)
-                refreshWidgets()
+            android.util.Log.d("DashboardService", "=== WIDGET REFRESH LOOP STARTED (interval: ${WIDGET_REFRESH_MS}ms) ===")
+            while (isActive) {
+                try {
+                    delay(WIDGET_REFRESH_MS)
+                    android.util.Log.d("DashboardService", ">>> PERIODIC WIDGET REFRESH - Loop is running <<<")
+                    refreshWidgets()
+                } catch (e: Exception) {
+                    android.util.Log.e("DashboardService", "Error in widget refresh loop", e)
+                }
             }
+            android.util.Log.d("DashboardService", "Widget refresh loop ended")
         }
+        android.util.Log.d("DashboardService", "Widget refresh job launched")
     }
 
     // ─── Widget Refresh ───────────────────────────────────────────────────────
 
     private fun refreshWidgets() {
         serviceScope.launch {
-            val manager = GlanceAppWidgetManager(this@DashboardService)
-            val widgets: List<GlanceAppWidget> = listOf(
-                SpeedometerWidget(),
-                CompassWidget(),
-                MapWidget(),
-                RiderInfoWidget(),
-                MediaWidget(),
-                BatteryWidget(),
-                WeatherWidget(),
-                ClockWidget()
-            )
-            widgets.forEach { widget ->
-                try {
-                    manager.getGlanceIds(widget::class.java).forEach { id ->
-                        widget.update(this@DashboardService, id)
-                    }
-                } catch (_: Exception) {}
+            val appWidgetManager = AppWidgetManager.getInstance(this@DashboardService)
+
+            // Update each native RemoteViews widget
+            updateNative(appWidgetManager, ClockWidgetProvider::class.java) { ids ->
+                ClockWidgetProvider.updateClock(this@DashboardService, appWidgetManager, ids)
             }
+            updateNative(appWidgetManager, SpeedometerWidgetProvider::class.java) { ids ->
+                SpeedometerWidgetProvider.updateSpeedometer(this@DashboardService, appWidgetManager, ids)
+            }
+            updateNative(appWidgetManager, CompassWidgetProvider::class.java) { ids ->
+                CompassWidgetProvider.updateCompass(this@DashboardService, appWidgetManager, ids)
+            }
+            updateNative(appWidgetManager, MapWidgetProvider::class.java) { ids ->
+                MapWidgetProvider.updateMap(this@DashboardService, appWidgetManager, ids)
+            }
+            updateNative(appWidgetManager, RideStatusWidgetProvider::class.java) { ids ->
+                RideStatusWidgetProvider.updateRideStatus(this@DashboardService, appWidgetManager, ids)
+            }
+            updateNative(appWidgetManager, MediaWidgetProvider::class.java) { ids ->
+                MediaWidgetProvider.updateMedia(this@DashboardService, appWidgetManager, ids)
+            }
+            updateNative(appWidgetManager, BatteryWidgetProvider::class.java) { ids ->
+                BatteryWidgetProvider.updateBattery(this@DashboardService, appWidgetManager, ids)
+            }
+            updateNative(appWidgetManager, WeatherWidgetProvider::class.java) { ids ->
+                WeatherWidgetProvider.updateWeather(this@DashboardService, appWidgetManager, ids)
+            }
+            updateNative(appWidgetManager, SpeedDialWidgetProvider::class.java) { ids ->
+                SpeedDialWidgetProvider.updateSpeedDial(this@DashboardService, appWidgetManager, ids)
+            }
+        }
+    }
+
+    private fun updateNative(
+        appWidgetManager: AppWidgetManager,
+        providerClass: Class<*>,
+        updater: (IntArray) -> Unit
+    ) {
+        try {
+            val componentName = ComponentName(this@DashboardService, providerClass)
+            val ids = appWidgetManager.getAppWidgetIds(componentName)
+            if (ids.isNotEmpty()) {
+                updater(ids)
+            }
+        } catch (e: Exception) {
+            android.util.Log.e("DashboardService", "Failed to update ${providerClass.simpleName}", e)
         }
     }
 }

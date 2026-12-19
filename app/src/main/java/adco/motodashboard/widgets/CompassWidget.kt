@@ -15,6 +15,7 @@ import androidx.glance.appwidget.action.ActionCallback
 import androidx.glance.appwidget.action.actionRunCallback
 import androidx.glance.appwidget.cornerRadius
 import androidx.glance.appwidget.provideContent
+import androidx.glance.appwidget.state.getAppWidgetState
 import androidx.glance.background
 import androidx.glance.layout.Alignment
 import androidx.glance.layout.Box
@@ -23,21 +24,23 @@ import androidx.glance.layout.Spacer
 import androidx.glance.layout.fillMaxSize
 import androidx.glance.layout.height
 import androidx.glance.layout.padding
+import androidx.glance.state.PreferencesGlanceStateDefinition
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
 
 class CompassWidget : GlanceAppWidget() {
+    override val stateDefinition = PreferencesGlanceStateDefinition
     private val directions = listOf("N", "NE", "E", "SE", "S", "SW", "W", "NW")
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val prefs = context.getSharedPreferences("moto_dashboard_widget_prefs", Context.MODE_PRIVATE)
-        val headingIndex = prefs.getInt("compass_heading_index", 0) % directions.size
-        val cardinal = prefs.getString("compass_cardinal", directions[headingIndex]) ?: directions[headingIndex]
-        val degrees = prefs.getInt("compass_degrees", headingIndex * 45)
-        val displayMode = prefs.getString("compass_display_mode", "cardinal") ?: "cardinal"
-        val accentColor = prefs.getInt("accent_color", 0xFF00D2FF.toInt())
+        val state = getAppWidgetState(context, PreferencesGlanceStateDefinition, id)
+        val headingIndex = state[WidgetKeys.COMPASS_HEADING_INDEX] ?: 0
+        val cardinal = state[WidgetKeys.COMPASS_CARDINAL] ?: directions[headingIndex % directions.size]
+        val degrees = state[WidgetKeys.COMPASS_DEGREES] ?: (headingIndex * 45)
+        val displayMode = state[WidgetKeys.COMPASS_DISPLAY_MODE] ?: "cardinal"
+        val accentColor = state[WidgetKeys.ACCENT_COLOR] ?: 0xFF00D2FF.toInt()
 
         val mainText = if (displayMode == "degrees") "${degrees}°" else cardinal
         val subText = if (displayMode == "degrees") cardinal else "${degrees}°"
@@ -61,7 +64,6 @@ class CompassWidget : GlanceAppWidget() {
                         verticalAlignment = Alignment.Vertical.Top,
                         horizontalAlignment = Alignment.Horizontal.CenterHorizontally
                     ) {
-                        // Main content
                         Text(
                             text = mainText,
                             style = TextStyle(
@@ -78,10 +80,8 @@ class CompassWidget : GlanceAppWidget() {
                             )
                         )
 
-                        // Spacer pushes footer to bottom
-                        Spacer(modifier = GlanceModifier.height(4.dp))
+                        Spacer(modifier = GlanceModifier.height(8.dp))
 
-                        // Footer (was header)
                         Text(
                             text = "COMPASS",
                             style = TextStyle(

@@ -11,6 +11,7 @@ import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
 import androidx.glance.appwidget.cornerRadius
 import androidx.glance.appwidget.provideContent
+import androidx.glance.appwidget.state.getAppWidgetState
 import androidx.glance.background
 import androidx.glance.layout.Alignment
 import androidx.glance.layout.Box
@@ -21,18 +22,21 @@ import androidx.glance.layout.fillMaxSize
 import androidx.glance.layout.height
 import androidx.glance.layout.padding
 import androidx.glance.layout.width
+import androidx.glance.state.PreferencesGlanceStateDefinition
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
 
 class WeatherWidget : GlanceAppWidget() {
+    override val stateDefinition = PreferencesGlanceStateDefinition
+
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val prefs = context.getSharedPreferences("moto_dashboard_widget_prefs", Context.MODE_PRIVATE)
-        val temp = prefs.getInt("weather_temp", 0)
-        val condition = prefs.getString("weather_condition", "--") ?: "--"
-        val pop = prefs.getInt("weather_pop", 0)
-        val accentColor = prefs.getInt("accent_color", 0xFF00D2FF.toInt())
+        val state = getAppWidgetState(context, PreferencesGlanceStateDefinition, id)
+        val temp = state[WidgetKeys.WEATHER_TEMP] ?: 0
+        val condition = state[WidgetKeys.WEATHER_CONDITION] ?: "--"
+        val pop = state[WidgetKeys.WEATHER_POP] ?: 0
+        val accentColor = state[WidgetKeys.ACCENT_COLOR] ?: 0xFF00D2FF.toInt()
 
         provideContent {
             GlanceTheme {
@@ -52,7 +56,6 @@ class WeatherWidget : GlanceAppWidget() {
                         verticalAlignment = Alignment.Vertical.Top,
                         horizontalAlignment = Alignment.Horizontal.CenterHorizontally
                     ) {
-                        // Main content
                         Text(
                             text = condition,
                             style = TextStyle(
@@ -90,10 +93,8 @@ class WeatherWidget : GlanceAppWidget() {
                             }
                         }
 
-                        // Spacer pushes footer to bottom
                         Spacer(modifier = GlanceModifier.height(4.dp))
 
-                        // Footer (was header)
                         Text(
                             text = "WEATHER",
                             style = TextStyle(

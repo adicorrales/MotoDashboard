@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.datastore.preferences.core.Preferences
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
 import androidx.glance.GlanceTheme
@@ -12,14 +13,15 @@ import androidx.glance.appwidget.GlanceAppWidgetReceiver
 import androidx.glance.appwidget.cornerRadius
 import androidx.glance.appwidget.provideContent
 import androidx.glance.background
+import androidx.glance.currentState
 import androidx.glance.layout.Alignment
 import androidx.glance.layout.Box
 import androidx.glance.layout.Column
 import androidx.glance.layout.Spacer
 import androidx.glance.layout.fillMaxSize
-import androidx.glance.layout.fillMaxWidth
 import androidx.glance.layout.height
 import androidx.glance.layout.padding
+import androidx.glance.state.PreferencesGlanceStateDefinition
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
@@ -29,14 +31,17 @@ import java.util.Date
 import java.util.Locale
 
 class ClockWidget : GlanceAppWidget() {
-    override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val timeFormat = SimpleDateFormat("HH:mm", Locale.getDefault())
-        val dateFormat = SimpleDateFormat("EEE, MMM d", Locale.getDefault())
-        val now = Date()
-        val prefs = context.getSharedPreferences("moto_dashboard_widget_prefs", Context.MODE_PRIVATE)
-        val accentColor = prefs.getInt("accent_color", 0xFF00D2FF.toInt())
+    override val stateDefinition = PreferencesGlanceStateDefinition
 
+    override suspend fun provideGlance(context: Context, id: GlanceId) {
         provideContent {
+            val state = currentState<Preferences>()
+            val accentColor = state[WidgetKeys.ACCENT_COLOR] ?: 0xFF00D2FF.toInt()
+            val timeFormat = SimpleDateFormat("HH:mm:ss", Locale.getDefault())
+            val dateFormat = SimpleDateFormat("EEE, MMM d", Locale.getDefault())
+            val now = Date()
+            android.util.Log.d("ClockWidget", "composing: now=${timeFormat.format(now)}")
+
             GlanceTheme {
                 Box(
                     modifier = GlanceModifier
@@ -54,12 +59,11 @@ class ClockWidget : GlanceAppWidget() {
                         verticalAlignment = Alignment.Vertical.Top,
                         horizontalAlignment = Alignment.Horizontal.CenterHorizontally
                     ) {
-                        // Main content
                         Text(
                             text = timeFormat.format(now),
                             style = TextStyle(
                                 color = ColorProvider(Color.White),
-                                fontSize = 44.sp,
+                                fontSize = 40.sp,
                                 fontWeight = FontWeight.Bold
                             )
                         )
@@ -72,10 +76,8 @@ class ClockWidget : GlanceAppWidget() {
                             )
                         )
 
-                        // Spacer pushes footer to bottom
-                        Spacer(modifier = GlanceModifier.height(4.dp))
+                        Spacer(modifier = GlanceModifier.height(8.dp))
 
-                        // Footer (was header)
                         Text(
                             text = "TIME",
                             style = TextStyle(

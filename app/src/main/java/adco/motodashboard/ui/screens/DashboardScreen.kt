@@ -34,7 +34,8 @@ fun DashboardScreen(
     onCompassModeChanged: (String) -> Unit,
     onWeatherPopRefreshChanged: (Int) -> Unit,
     onHibernationToggled: (Boolean) -> Unit,
-    onMotoBtChanged: (String?) -> Unit
+    onMotoBtChanged: (String?) -> Unit,
+    onForceServiceStart: () -> Unit = {}
 ) {
     var selectedTab by remember { mutableStateOf(0) }
     val tabs = listOf("Widgets", "Theme", "Speed Dials", "Connection")
@@ -105,7 +106,7 @@ fun DashboardScreen(
                 0 -> WidgetsTab(settings, widgetNames, widgetIcons, onWidgetToggled)
                 1 -> ThemeTab(settings.accentColor, onAccentColorChanged)
                 2 -> SpeedDialTab(settings, onSpeedDialChanged)
-                3 -> ConnectionTab(settings, onHibernationToggled, onMotoBtChanged)
+                3 -> ConnectionTab(settings, onHibernationToggled, onMotoBtChanged, onForceServiceStart)
             }
         }
     }
@@ -342,7 +343,8 @@ fun SpeedDialTab(settings: DashboardSettings, onSpeedDialChanged: (Int, String, 
 fun ConnectionTab(
     settings: DashboardSettings,
     onHibernationToggled: (Boolean) -> Unit,
-    onMotoBtChanged: (String?) -> Unit
+    onMotoBtChanged: (String?) -> Unit,
+    onForceServiceStart: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val bluetoothAdapter = remember {
@@ -404,6 +406,32 @@ fun ConnectionTab(
                         checked = settings.hibernationEnabled,
                         onCheckedChange = { onHibernationToggled(it) }
                     )
+                }
+            }
+        }
+
+        // Force service start button
+        item {
+            Card(
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+            ) {
+                Button(
+                    onClick = { onForceServiceStart() },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.primary
+                    )
+                ) {
+                    Icon(
+                        Icons.Rounded.PlayArrow,
+                        contentDescription = null,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("Force Start Service (Testing)")
                 }
             }
         }
