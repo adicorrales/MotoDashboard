@@ -25,8 +25,19 @@ class MainActivity : ComponentActivity() {
         ActivityResultContracts.RequestMultiplePermissions()
     ) { results ->
         if (results.values.all { it }) {
-            DashboardService.start(this)
+            requestBackgroundLocationIfNeeded()
         }
+    }
+
+    // ACCESS_BACKGROUND_LOCATION must be requested separately (Android 11+ shows
+    // a dedicated "Allow all the time" flow / settings screen). It is what allows
+    // the location foreground service to auto-start while the app is in the
+    // background when the motorcycle is detected.
+    private val backgroundLocationLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { _ ->
+        // Not fatal if denied: auto-start from background won't work without it,
+        // but the dashboard still runs when opened manually.
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -79,8 +90,18 @@ class MainActivity : ComponentActivity() {
             // (MotoBtReceiver, PowerConnectionReceiver) will start it
             // when motorcycle conditions are met (BT + charging).
             // This ensures zero battery consumption when not riding.
+            requestBackgroundLocationIfNeeded()
         } else {
             permissionLauncher.launch(needsRequest.toTypedArray())
+        }
+    }
+
+    private fun requestBackgroundLocationIfNeeded() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_BACKGROUND_LOCATION)
+            != PackageManager.PERMISSION_GRANTED
+        ) {
+            backgroundLocationLauncher.launch(Manifest.permission.ACCESS_BACKGROUND_LOCATION)
         }
     }
 }

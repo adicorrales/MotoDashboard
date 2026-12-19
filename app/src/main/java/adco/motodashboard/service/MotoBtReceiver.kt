@@ -1,14 +1,10 @@
 package adco.motodashboard.service
 
-import android.Manifest
 import android.bluetooth.BluetoothDevice
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import android.content.IntentFilter
-import android.content.pm.PackageManager
 import android.os.Build
-import androidx.core.content.ContextCompat
 
 /**
  * Static BroadcastReceiver that detects motorcycle Bluetooth connection events
@@ -32,33 +28,31 @@ class MotoBtReceiver : BroadcastReceiver() {
             BluetoothDevice.ACTION_ACL_CONNECTED -> {
                 val prefs = context.getSharedPreferences(DashboardService.PREFS_NAME, Context.MODE_PRIVATE)
                 val targetAddress = prefs.getString("moto_bt_address", null)
+                val hibernationEnabled = prefs.getBoolean("hibernation_enabled", true)
 
-                // Check if this is the configured motorcycle BT device
-                if (targetAddress == null || address == targetAddress) {
-                    // BT connected — check if device is charging
-                    if (isDeviceCharging(context)) {
-                        // Motorcycle in use — start the service
+                // Ignore this event if it is not the configured motorcycle device.
+                val isTarget = targetAddress.isNullOrBlank() || address == targetAddress
+                if (!isTarget) return
+
+                if (hibernationEnabled) {
+                    // Only start when the device is also charging (on the bike).
+                    if (RideCondition.isCharging(context)) {
                         DashboardService.start(context)
                     }
+                } else {
+                    // Hibernation off → ride tracking is manual; the service is
+                    // started from the app, so do nothing here.
                 }
             }
             BluetoothDevice.ACTION_ACL_DISCONNECTED -> {
                 val prefs = context.getSharedPreferences(DashboardService.PREFS_NAME, Context.MODE_PRIVATE)
                 val targetAddress = prefs.getString("moto_bt_address", null)
 
-                // If the motorcycle BT disconnected, stop the service
-                if (targetAddress == null || address == targetAddress) {
+                // Stop only if it is the configured motorcycle device that left.
+                if (targetAddress.isNullOrBlank() || address == targetAddress) {
                     DashboardService.stop(context)
                 }
             }
         }
-    }
-
-    private fun isDeviceCharging(context: Context): Boolean {
-        val intent = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
-        val plugged = intent?.getIntExtra(android.os.BatteryManager.EXTRA_PLUGGED, -1) ?: -1
-        return plugged == android.os.BatteryManager.BATTERY_PLUGGED_AC ||
-               plugged == android.os.BatteryManager.BATTERY_PLUGGED_USB ||
-               plugged == android.os.BatteryManager.BATTERY_PLUGGED_WIRELESS
     }
 }

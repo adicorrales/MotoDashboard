@@ -52,6 +52,7 @@ import java.util.Locale
 class DashboardService : Service(), SensorEventListener {
 
     companion object {
+        const val TAG = "DashboardService"
         const val CHANNEL_ID = "moto_dashboard_channel"
         const val NOTIFICATION_ID = 1001
         const val PREFS_NAME = "moto_dashboard_widget_prefs"
@@ -63,10 +64,17 @@ class DashboardService : Service(), SensorEventListener {
 
         fun start(context: Context) {
             val intent = Intent(context, DashboardService::class.java)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                context.startForegroundService(intent)
-            } else {
-                context.startService(intent)
+            try {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    context.startForegroundService(intent)
+                } else {
+                    context.startService(intent)
+                }
+            } catch (e: Exception) {
+                // ForegroundServiceStartNotAllowedException / SecurityException on
+                // Android 12+ when starting from the background without a valid
+                // exemption (e.g. missing ACCESS_BACKGROUND_LOCATION).
+                android.util.Log.e(TAG, "Could not start DashboardService", e)
             }
         }
 
@@ -84,6 +92,8 @@ class DashboardService : Service(), SensorEventListener {
     private var weatherJob: Job? = null
     private var widgetRefreshJob: Job? = null
     private var lastCompassRefresh = 0L
+    private var started = false
+    private var receiverRegistered = false
 
     // ─── Broadcast receiver for BT disconnect / power changes ─────────────────
 
@@ -126,11 +136,66 @@ class DashboardService : Service(), SensorEventListener {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        android.util.Log.d("DashboardService", "=== Service starting ===")
-        startForeground(NOTIFICATION_ID, buildNotification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION)
-        android.util.Log.d("DashboardService", "Foreground service started")
+        android.util.Log.d(TAG, "=== Service starting (action=${intent?.action}) ===")
 
-        // Register internal receivers for stop conditions
+        // On a sticky restart (null intent) the previous process was killed by the
+        // system/OEM. Re-check the ride conditions: if the bike is gone, do not
+        // linger — stop immediately and do not ask to be restarted again.
+        if (intent == null && !started) {
+            if (!RideCondition.isRideActive(this)) {
+                android.util.Log.d(TAG, "Sticky restart but ride no longer active → stopping")
+                stopSelf()
+                return START_NOT_STICKY
+            }
+        }
+
+        if (!started) {
+            try {
+                // The 3-arg startForeground overload (with FGS type) is API 29+.
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    startForeground(NOTIFICATION_ID, buildNotification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION)
+                } else {
+                    startForeground(NOTIFICATION_ID, buildNotification())
+                }
+                started = true
+                android.util.Log.d(TAG, "Foreground service started")
+            } catch (e: Exception) {
+                // Typically SecurityException / ForegroundServiceStartNotAllowedException
+                // when started from the background without ACCESS_BACKGROUND_LOCATION.
+                android.util.Log.e(TAG, "Failed to promote to foreground service", e)
+                stopSelf()
+                return START_NOT_STICKY
+            }
+
+            registerEventReceiver()
+
+            // Start all sensors immediately
+            android.util.Log.d(TAG, "Starting sensors...")
+            startLocationUpdates()
+            startCompassSensor()
+            android.util.Log.d(TAG, "Sensors started")
+
+            // Start periodic refresh loops
+            startWeatherLoop()
+            startWidgetRefreshLoop()
+            android.util.Log.d(TAG, "Refresh loops started")
+
+            // Initial weather fetch
+            serviceScope.launch {
+                android.util.Log.d(TAG, "Fetching initial weather...")
+                WeatherFetcher.fetch(this@DashboardService)
+                android.util.Log.d(TAG, "Initial weather fetched, refreshing widgets...")
+                refreshWidgets()
+                android.util.Log.d(TAG, "Widgets refreshed")
+            }
+        }
+
+        android.util.Log.d(TAG, "=== Service fully started ===")
+        return START_STICKY // Restart if killed while the ride is still active
+    }
+
+    private fun registerEventReceiver() {
+        if (receiverRegistered) return
         val filter = IntentFilter().apply {
             addAction(BluetoothDevice.ACTION_ACL_DISCONNECTED)
             addAction(Intent.ACTION_POWER_DISCONNECTED)
@@ -140,37 +205,19 @@ class DashboardService : Service(), SensorEventListener {
         } else {
             registerReceiver(eventReceiver, filter)
         }
-
-        // Start all sensors immediately
-        android.util.Log.d("DashboardService", "Starting sensors...")
-        startLocationUpdates()
-        startCompassSensor()
-        android.util.Log.d("DashboardService", "Sensors started")
-
-        // Start periodic refresh loops
-        startWeatherLoop()
-        startWidgetRefreshLoop()
-        android.util.Log.d("DashboardService", "Refresh loops started")
-
-        // Initial weather fetch
-        serviceScope.launch {
-            android.util.Log.d("DashboardService", "Fetching initial weather...")
-            WeatherFetcher.fetch(this@DashboardService)
-            android.util.Log.d("DashboardService", "Initial weather fetched, refreshing widgets...")
-            refreshWidgets()
-            android.util.Log.d("DashboardService", "Widgets refreshed")
-        }
-
-        android.util.Log.d("DashboardService", "=== Service fully started ===")
-        return START_NOT_STICKY // Don't restart if killed
+        receiverRegistered = true
     }
 
     override fun onDestroy() {
+        started = false
         stopLocationUpdates()
         stopCompassSensor()
         weatherJob?.cancel()
         widgetRefreshJob?.cancel()
-        try { unregisterReceiver(eventReceiver) } catch (_: Exception) {}
+        if (receiverRegistered) {
+            try { unregisterReceiver(eventReceiver) } catch (_: Exception) {}
+            receiverRegistered = false
+        }
         serviceScope.cancel()
         super.onDestroy()
     }
