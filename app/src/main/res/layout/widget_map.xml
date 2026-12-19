@@ -19,30 +19,32 @@
             android:contentDescription="Map preview" />
 
         <LinearLayout
-            android:layout_width="match_parent"
+            android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_gravity="bottom"
-            android:orientation="vertical"
-            android:gravity="center"
+            android:layout_gravity="bottom|center_horizontal"
             android:background="#CC14141E"
+            android:clipChildren="true"
+            android:clipToPadding="true"
+            android:gravity="center"
+            android:orientation="vertical"
             android:padding="4dp">
 
             <TextView
                 android:id="@+id/map_gps_status"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:text="SEARCHING..."
                 android:textColor="#00FF88"
-                android:textSize="10sp"
-                android:text="SEARCHING..." />
+                android:textSize="10sp" />
 
             <TextView
                 android:id="@+id/footer"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:text="MAP · TAP TO OPEN"
                 android:textColor="#00D2FF"
                 android:textSize="9sp"
-                android:textStyle="bold"
-                android:text="MAP · TAP TO OPEN" />
+                android:textStyle="bold" />
         </LinearLayout>
 
     </FrameLayout>
