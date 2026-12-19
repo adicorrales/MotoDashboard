@@ -116,9 +116,20 @@ class CompassWidgetProvider : AppWidgetProvider() {
                 val views = RemoteViews(context.packageName, R.layout.widget_compass)
                 views.setTextViewText(R.id.compass_value, main)
                 views.setTextViewText(R.id.compass_sub, "$sub · Tap to toggle")
+                views.setOnClickPendingIntent(R.id.border, togglePendingIntent(context))
                 applyAccent(views, accent)
                 appWidgetManager.updateAppWidget(id, views)
             }
+        }
+
+        private fun togglePendingIntent(context: Context): PendingIntent {
+            val intent = Intent(context, CompassToggleReceiver::class.java)
+            return PendingIntent.getBroadcast(
+                context,
+                0,
+                intent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
         }
     }
 }

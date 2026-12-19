@@ -186,6 +186,11 @@
         <receiver
             android:name=".widgets.MediaButtonReceiver"
             android:exported="false" />
+
+        <!-- Toggle receiver for the Compass widget (cardinal <-> degrees) -->
+        <receiver
+            android:name=".widgets.CompassToggleReceiver"
+            android:exported="false" />
     </application>
 
 </manifest>
