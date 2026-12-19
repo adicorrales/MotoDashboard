@@ -373,9 +373,27 @@ class DashboardService : Service(), SensorEventListener {
 
         val rotationMatrix = FloatArray(9)
         SensorManager.getRotationMatrixFromVector(rotationMatrix, event.values)
+
+        // The phone is mounted with its screen facing the rider, so the bike's
+        // forward direction is the device's -Z axis (out the back of the phone).
+        // The raw azimuth uses the device's +Y (top) which, in a landscape mount,
+        // points sideways (or is degenerate when the phone is upright), hence the
+        // wrong readings. Remap so the result's Y axis = -Z, then getOrientation
+        // returns the heading of the direction of travel.
+        val remapped = FloatArray(9)
+        SensorManager.remapCoordinateSystem(
+            rotationMatrix,
+            SensorManager.AXIS_X,
+            SensorManager.AXIS_MINUS_Z,
+            remapped
+        )
         val orientation = FloatArray(3)
-        SensorManager.getOrientation(rotationMatrix, orientation)
-        val azimuthDeg = Math.toDegrees(orientation[0].toDouble())
+        SensorManager.getOrientation(remapped, orientation)
+        var azimuthDeg = Math.toDegrees(orientation[0].toDouble())
+
+        // Manual calibration offset (fine-tunes for mount tilt / misalignment).
+        azimuthDeg += prefs.getInt("compass_offset_degrees", 0)
+
         val heading = ((azimuthDeg % 360 + 360) % 360).toInt()
 
         val directions = arrayOf("N", "NE", "E", "SE", "S", "SW", "W", "NW")

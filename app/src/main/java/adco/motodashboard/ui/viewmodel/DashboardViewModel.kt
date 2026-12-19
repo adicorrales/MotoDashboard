@@ -58,6 +58,13 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
+    fun setCompassOffset(degrees: Int) {
+        viewModelScope.launch {
+            preferences.setCompassOffset(degrees)
+            forceImmediateRefresh()
+        }
+    }
+
     fun setWeatherPopRefreshMinutes(minutes: Int) {
         viewModelScope.launch {
             preferences.setWeatherPopRefreshMinutes(minutes)

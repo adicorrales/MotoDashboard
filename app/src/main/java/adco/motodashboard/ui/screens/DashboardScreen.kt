@@ -1,6 +1,10 @@
 package adco.motodashboard.ui.screens
 
 import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.os.PowerManager
+import android.provider.Settings
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -21,6 +25,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import kotlin.math.roundToInt
 import adco.motodashboard.data.DashboardSettings
 import adco.motodashboard.ui.theme.*
 
@@ -32,13 +37,14 @@ fun DashboardScreen(
     onWidgetToggled: (String, Boolean) -> Unit,
     onSpeedDialChanged: (Int, String, String) -> Unit,
     onCompassModeChanged: (String) -> Unit,
+    onCompassOffsetChanged: (Int) -> Unit,
     onWeatherPopRefreshChanged: (Int) -> Unit,
     onHibernationToggled: (Boolean) -> Unit,
     onMotoBtChanged: (String?) -> Unit,
     onForceServiceStart: () -> Unit = {}
 ) {
     var selectedTab by remember { mutableStateOf(0) }
-    val tabs = listOf("Widgets", "Theme", "Speed Dials", "Connection")
+    val tabs = listOf("Widgets", "Theme", "Speed Dials", "Connection", "Compass")
 
     val widgetNames = mapOf(
         "speedometer" to "Speedometer & Trip Meter",
@@ -85,7 +91,8 @@ fun DashboardScreen(
                                 0 -> Icon(Icons.Rounded.Dashboard, contentDescription = title)
                                 1 -> Icon(Icons.Rounded.Palette, contentDescription = title)
                                 2 -> Icon(Icons.Rounded.Phone, contentDescription = title)
-                                else -> Icon(Icons.Rounded.Bluetooth, contentDescription = title)
+                                3 -> Icon(Icons.Rounded.Bluetooth, contentDescription = title)
+                                else -> Icon(Icons.Rounded.Explore, contentDescription = title)
                             }
                         },
                         label = { Text(title) },
@@ -107,6 +114,7 @@ fun DashboardScreen(
                 1 -> ThemeTab(settings.accentColor, onAccentColorChanged)
                 2 -> SpeedDialTab(settings, onSpeedDialChanged)
                 3 -> ConnectionTab(settings, onHibernationToggled, onMotoBtChanged, onForceServiceStart)
+                4 -> CompassTab(settings, onCompassModeChanged, onCompassOffsetChanged)
             }
         }
     }
@@ -340,6 +348,133 @@ fun SpeedDialTab(settings: DashboardSettings, onSpeedDialChanged: (Int, String, 
 }
 
 @Composable
+fun CompassTab(
+    settings: DashboardSettings,
+    onCompassModeChanged: (String) -> Unit,
+    onCompassOffsetChanged: (Int) -> Unit
+) {
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        item {
+            Text(
+                "Compass",
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.primary
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                "The compass assumes the phone screen faces you while riding (the bike's forward direction is the back of the phone). If the heading is off, adjust the manual offset below.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+        }
+
+        // Display mode
+        item {
+            Card(
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Text(
+                        "Display mode",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                        listOf(
+                            "cardinal" to "Cardinal (N/NE)",
+                            "degrees" to "Degrees (0–359)"
+                        ).forEach { (mode, label) ->
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                modifier = Modifier.clickable { onCompassModeChanged(mode) }
+                            ) {
+                                RadioButton(
+                                    selected = settings.compassDisplayMode == mode,
+                                    onClick = { onCompassModeChanged(mode) }
+                                )
+                                Text(
+                                    label,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Manual calibration offset
+        item {
+            Card(
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Text(
+                        "Manual calibration offset",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        "Current correction: ${settings.compassOffsetDegrees}°",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Slider(
+                        value = settings.compassOffsetDegrees.toFloat(),
+                        onValueChange = { onCompassOffsetChanged(it.roundToInt()) },
+                        valueRange = -180f..180f,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text("-180°", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("0°", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("+180°", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(-5, -1, 1, 5).forEach { step ->
+                            OutlinedButton(
+                                onClick = { onCompassOffsetChanged((settings.compassOffsetDegrees + step).coerceIn(-180, 180)) },
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Text(if (step > 0) "+$step°" else "$step°")
+                            }
+                        }
+                    }
+                    OutlinedButton(
+                        onClick = { onCompassOffsetChanged(0) },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Reset to 0°")
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
 fun ConnectionTab(
     settings: DashboardSettings,
     onHibernationToggled: (Boolean) -> Unit,
@@ -432,6 +567,52 @@ fun ConnectionTab(
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text("Force Start Service (Testing)")
+                }
+            }
+        }
+
+        // Battery optimization exemption (Samsung may kill the FGS otherwise)
+        item {
+            val pm = context.getSystemService(Context.POWER_SERVICE) as PowerManager
+            val alreadyExempt = pm.isIgnoringBatteryOptimizations(context.packageName)
+            Card(
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        "Keep dashboard alive",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        if (alreadyExempt)
+                            "Background use is unrestricted — the service will keep running while riding."
+                        else
+                            "Samsung may stop the dashboard in the background, freezing the widgets. Allow unrestricted background use to prevent this.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    if (!alreadyExempt) {
+                        Button(
+                            onClick = { requestIgnoreBatteryOptimizations(context) },
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
+                        ) {
+                            Icon(
+                                Icons.Rounded.BatteryFull,
+                                contentDescription = null,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text("Disable battery optimization")
+                        }
+                    }
                 }
             }
         }
@@ -554,6 +735,23 @@ fun ConnectionTab(
                     )
                 }
             }
+        }
+    }
+}
+
+private fun requestIgnoreBatteryOptimizations(context: Context) {
+    val pm = context.getSystemService(Context.POWER_SERVICE) as PowerManager
+    if (pm.isIgnoringBatteryOptimizations(context.packageName)) return
+    try {
+        val intent = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
+            data = Uri.parse("package:${context.packageName}")
+        }
+        context.startActivity(intent)
+    } catch (_: Exception) {
+        // Fallback: open the generic battery-optimization list.
+        try {
+            context.startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+        } catch (_: Exception) {
         }
     }
 }

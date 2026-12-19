@@ -21,6 +21,7 @@ data class DashboardSettings(
     val widgetsEnabled: Map<String, Boolean>,
     val speedDialContacts: List<SpeedDialContact>,
     val compassDisplayMode: String = "cardinal", // "cardinal" or "degrees"
+    val compassOffsetDegrees: Int = 0, // Manual heading correction (-180..180)
     val weatherPopRefreshMinutes: Int = 30, // Auto-refresh interval for POP, 0 = disabled
     val hibernationEnabled: Boolean = true, // If true, only activate when BT device connected + screen on
     val motoBtAddress: String? = null // MAC address of the motorcycle BT device
@@ -31,6 +32,7 @@ class DashboardPreferences(private val context: Context) {
     companion object {
         val ACCENT_COLOR_KEY = intPreferencesKey("accent_color")
         val COMPASS_MODE_KEY = stringPreferencesKey("compass_display_mode")
+        val COMPASS_OFFSET_KEY = intPreferencesKey("compass_offset_degrees")
         val WEATHER_POP_REFRESH_KEY = intPreferencesKey("weather_pop_refresh_minutes")
         val HIBERNATION_ENABLED_KEY = booleanPreferencesKey("hibernation_enabled")
         val MOTO_BT_ADDRESS_KEY = stringPreferencesKey("moto_bt_address")
@@ -74,6 +76,7 @@ class DashboardPreferences(private val context: Context) {
             widgetsEnabled = widgetsMap,
             speedDialContacts = speedDials,
             compassDisplayMode = preferences[COMPASS_MODE_KEY] ?: "cardinal",
+            compassOffsetDegrees = preferences[COMPASS_OFFSET_KEY] ?: 0,
             weatherPopRefreshMinutes = preferences[WEATHER_POP_REFRESH_KEY] ?: 30,
             hibernationEnabled = preferences[HIBERNATION_ENABLED_KEY] ?: true,
             motoBtAddress = preferences[MOTO_BT_ADDRESS_KEY]
@@ -109,6 +112,16 @@ class DashboardPreferences(private val context: Context) {
         // Also update widget prefs for the compass widget to read
         context.getSharedPreferences("moto_dashboard_widget_prefs", Context.MODE_PRIVATE)
             .edit().putString("compass_display_mode", mode).apply()
+    }
+
+    suspend fun setCompassOffset(degrees: Int) {
+        val clamped = degrees.coerceIn(-180, 180)
+        context.dataStore.edit { preferences ->
+            preferences[COMPASS_OFFSET_KEY] = clamped
+        }
+        // Mirror to shared prefs so DashboardService reads the live value.
+        context.getSharedPreferences("moto_dashboard_widget_prefs", Context.MODE_PRIVATE)
+            .edit().putInt("compass_offset_degrees", clamped).apply()
     }
 
     suspend fun setWeatherPopRefreshMinutes(minutes: Int) {

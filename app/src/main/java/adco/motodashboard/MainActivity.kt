@@ -59,6 +59,7 @@ class MainActivity : ComponentActivity() {
                     onWidgetToggled = { id, enabled -> viewModel.setWidgetEnabled(id, enabled) },
                     onSpeedDialChanged = { index, name, phone -> viewModel.setSpeedDialContact(index, name, phone) },
                     onCompassModeChanged = { mode -> viewModel.setCompassDisplayMode(mode) },
+                    onCompassOffsetChanged = { offset -> viewModel.setCompassOffset(offset) },
                     onWeatherPopRefreshChanged = { minutes -> viewModel.setWeatherPopRefreshMinutes(minutes) },
                     onHibernationToggled = { enabled -> viewModel.setHibernationEnabled(enabled) },
                     onMotoBtChanged = { address -> viewModel.setMotoBtAddress(address) },
