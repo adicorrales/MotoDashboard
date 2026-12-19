@@ -9,48 +9,48 @@
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:orientation="vertical"
-        android:gravity="center_horizontal"
         android:background="@drawable/widget_clock_bg"
-        android:padding="8dp">
+        android:gravity="center_horizontal"
+        android:orientation="vertical"
+        android:padding="4dp">
 
         <TextView
             android:id="@+id/speed_value"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:text="0"
             android:textColor="#FFFFFF"
             android:textSize="48sp"
-            android:textStyle="bold"
-            android:text="0" />
+            android:textStyle="bold" />
 
         <TextView
             android:id="@+id/speed_unit"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:text="km/h"
             android:textColor="#00D2FF"
-            android:textSize="14sp"
-            android:text="km/h" />
+            android:textSize="14sp" />
 
         <TextView
             android:id="@+id/speed_trip"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
-            android:gravity="center"
             android:background="#1E1E2C"
+            android:gravity="center"
+            android:text="TRIP 0.0 km"
             android:textColor="#B0B0C0"
-            android:textSize="13sp"
-            android:text="TRIP 0.0 km" />
+            android:textSize="13sp" />
 
         <TextView
             android:id="@+id/footer"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
+            android:text="SPEED"
             android:textColor="#00D2FF"
             android:textSize="11sp"
-            android:textStyle="bold"
-            android:text="SPEED" />
+            android:textStyle="bold" />
 
     </LinearLayout>
 </FrameLayout>

@@ -9,63 +9,66 @@
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:orientation="vertical"
-        android:gravity="center"
         android:background="@drawable/widget_clock_bg"
-        android:padding="8dp">
+        android:gravity="center"
+        android:orientation="vertical"
+        android:paddingStart="8dp"
+        android:paddingTop="4dp"
+        android:paddingEnd="8dp"
+        android:paddingBottom="8dp">
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:gravity="center">
+            android:gravity="center"
+            android:orientation="horizontal">
 
             <LinearLayout
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:orientation="vertical"
-                android:gravity="center">
+                android:gravity="center"
+                android:orientation="vertical">
 
                 <TextView
                     android:id="@+id/weather_icon"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:textSize="18sp"
-                    android:text="⛅" />
+                    android:text="⛅"
+                    android:textSize="18sp" />
 
                 <TextView
                     android:id="@+id/weather_temp"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
+                    android:text="0°C"
                     android:textColor="#FFFFFF"
                     android:textSize="36sp"
-                    android:textStyle="bold"
-                    android:text="0°C" />
+                    android:textStyle="bold" />
             </LinearLayout>
 
             <LinearLayout
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:orientation="vertical"
-                android:gravity="center">
+                android:gravity="center"
+                android:orientation="vertical">
 
                 <TextView
                     android:id="@+id/weather_pop_icon"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:textSize="18sp"
-                    android:text="💧" />
+                    android:text="💧"
+                    android:textSize="18sp" />
 
                 <TextView
                     android:id="@+id/weather_pop"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
+                    android:text="0%"
                     android:textColor="#00FF88"
                     android:textSize="36sp"
-                    android:textStyle="bold"
-                    android:text="0%" />
+                    android:textStyle="bold" />
             </LinearLayout>
         </LinearLayout>
 
@@ -74,10 +77,10 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:paddingTop="8dp"
+            android:text="WEATHER"
             android:textColor="#00D2FF"
             android:textSize="11sp"
-            android:textStyle="bold"
-            android:text="WEATHER" />
+            android:textStyle="bold" />
 
     </LinearLayout>
 </FrameLayout>
