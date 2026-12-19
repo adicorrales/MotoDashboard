@@ -45,11 +45,15 @@ object MapImageFetcher {
         try {
             val cacheDir = File(context.cacheDir, CACHE_DIR)
             if (!cacheDir.exists()) cacheDir.mkdirs()
-            
+
+            // Read configured zoom level (default 16)
+            val zoom = context.getSharedPreferences("moto_dashboard_widget_prefs", Context.MODE_PRIVATE)
+                .getInt("map_zoom_level", 16)
+
             // Use lower precision for cache key (to avoid too many cached files)
             val latKey = (lat * 10000).toLong()
             val lngKey = (lng * 10000).toLong()
-            val cacheKey = "map_${latKey}_${lngKey}_${DEFAULT_ZOOM}"
+            val cacheKey = "map_${latKey}_${lngKey}_${zoom}"
             val cacheFile = File(cacheDir, "$cacheKey.png")
             
             // Return cached file if it exists and is recent (< 30 seconds)
@@ -58,8 +62,8 @@ object MapImageFetcher {
             }
             
             // Fractional tile coordinates for precise positioning
-            val xFrac = lonToTileXFrac(lng, DEFAULT_ZOOM)
-            val yFrac = latToTileYFrac(lat, DEFAULT_ZOOM)
+            val xFrac = lonToTileXFrac(lng, zoom)
+            val yFrac = latToTileYFrac(lat, zoom)
             val tileX = xFrac.toInt()
             val tileY = yFrac.toInt()
             // Sub-tile pixel offset (0..256) of the GPS fix within the current tile
@@ -76,7 +80,7 @@ object MapImageFetcher {
                 for (dx in 0 until GRID_SIZE) {
                     val tx = tileX + dx - 1
                     val ty = tileY + dy - 1
-                    tiles.add(fetchTile(tx, ty))
+                    tiles.add(fetchTile(tx, ty, zoom))
                 }
             }
             
@@ -139,9 +143,9 @@ object MapImageFetcher {
     /**
      * Fetches a single tile from OpenStreetMap.
      */
-    private suspend fun fetchTile(tileX: Int, tileY: Int): Bitmap? = withContext(Dispatchers.IO) {
+    private suspend fun fetchTile(tileX: Int, tileY: Int, zoom: Int): Bitmap? = withContext(Dispatchers.IO) {
         try {
-            val tileUrl = "https://tile.openstreetmap.org/$DEFAULT_ZOOM/$tileX/$tileY.png"
+            val tileUrl = "https://tile.openstreetmap.org/$zoom/$tileX/$tileY.png"
             val request = Request.Builder()
                 .url(tileUrl)
                 .header("User-Agent", "MotoDashboard/1.0")

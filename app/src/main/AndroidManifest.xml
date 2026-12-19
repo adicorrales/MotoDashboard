@@ -65,6 +65,11 @@
             </intent-filter>
         </receiver>
 
+        <!-- Watchdog heartbeat: restarts the service if killed while riding -->
+        <receiver
+            android:name=".service.ServiceWatchdog"
+            android:exported="false" />
+
         <receiver
             android:name=".widgets.SpeedometerWidgetProvider"
             android:exported="true"

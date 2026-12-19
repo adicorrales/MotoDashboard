@@ -23,10 +23,10 @@ class PowerConnectionReceiver : BroadcastReceiver() {
                 }
             }
             Intent.ACTION_POWER_DISCONNECTED -> {
-                if (hibernationEnabled) {
-                    // Unplugged while riding → stop service to save battery
-                    DashboardService.stop(context)
-                }
+                // Intentionally do NOT stop the service here. DashboardService's
+                // internal eventReceiver handles this with a 30s grace period so
+                // a brief charger disconnect (or BT reconnect) while riding does
+                // not kill the service.
             }
         }
     }

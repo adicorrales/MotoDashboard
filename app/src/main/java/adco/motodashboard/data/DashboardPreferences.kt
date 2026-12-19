@@ -24,7 +24,8 @@ data class DashboardSettings(
     val compassOffsetDegrees: Int = 0, // Manual heading correction (-180..180)
     val weatherPopRefreshMinutes: Int = 30, // Auto-refresh interval for POP, 0 = disabled
     val hibernationEnabled: Boolean = true, // If true, only activate when BT device connected + screen on
-    val motoBtAddress: String? = null // MAC address of the motorcycle BT device
+    val motoBtAddress: String? = null, // MAC address of the motorcycle BT device
+    val mapZoomLevel: Int = 16 // OSM tile zoom level for the map widget
 )
 
 class DashboardPreferences(private val context: Context) {
@@ -36,6 +37,7 @@ class DashboardPreferences(private val context: Context) {
         val WEATHER_POP_REFRESH_KEY = intPreferencesKey("weather_pop_refresh_minutes")
         val HIBERNATION_ENABLED_KEY = booleanPreferencesKey("hibernation_enabled")
         val MOTO_BT_ADDRESS_KEY = stringPreferencesKey("moto_bt_address")
+        val MAP_ZOOM_KEY = intPreferencesKey("map_zoom_level")
     }
 
     // Widget keys
@@ -79,7 +81,8 @@ class DashboardPreferences(private val context: Context) {
             compassOffsetDegrees = preferences[COMPASS_OFFSET_KEY] ?: 0,
             weatherPopRefreshMinutes = preferences[WEATHER_POP_REFRESH_KEY] ?: 30,
             hibernationEnabled = preferences[HIBERNATION_ENABLED_KEY] ?: true,
-            motoBtAddress = preferences[MOTO_BT_ADDRESS_KEY]
+            motoBtAddress = preferences[MOTO_BT_ADDRESS_KEY],
+            mapZoomLevel = preferences[MAP_ZOOM_KEY] ?: 16
         )
     }
 
@@ -159,5 +162,14 @@ class DashboardPreferences(private val context: Context) {
             editor.remove("moto_bt_address")
         }
         editor.apply()
+    }
+
+    suspend fun setMapZoomLevel(zoom: Int) {
+        context.dataStore.edit { preferences ->
+            preferences[MAP_ZOOM_KEY] = zoom
+        }
+        // Sync to shared prefs for the map fetcher to read
+        context.getSharedPreferences("moto_dashboard_widget_prefs", Context.MODE_PRIVATE)
+            .edit().putInt("map_zoom_level", zoom).apply()
     }
 }

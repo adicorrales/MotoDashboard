@@ -63,6 +63,7 @@ class MainActivity : ComponentActivity() {
                     onWeatherPopRefreshChanged = { minutes -> viewModel.setWeatherPopRefreshMinutes(minutes) },
                     onHibernationToggled = { enabled -> viewModel.setHibernationEnabled(enabled) },
                     onMotoBtChanged = { address -> viewModel.setMotoBtAddress(address) },
+                    onMapZoomChanged = { zoom -> viewModel.setMapZoomLevel(zoom) },
                     onForceServiceStart = { DashboardService.start(this) }
                 )
             }

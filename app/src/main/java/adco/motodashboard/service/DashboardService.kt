@@ -92,8 +92,11 @@ class DashboardService : Service(), SensorEventListener {
     private var weatherJob: Job? = null
     private var widgetRefreshJob: Job? = null
     private var lastCompassRefresh = 0L
+    private var lastWidgetRefresh = 0L
     private var started = false
     private var receiverRegistered = false
+    private val handler = android.os.Handler(android.os.Looper.getMainLooper())
+    private var stopRunnable: Runnable? = null
 
     // ─── Broadcast receiver for BT disconnect / power changes ─────────────────
 
@@ -110,16 +113,31 @@ class DashboardService : Service(), SensorEventListener {
                     }
                     val targetAddress = prefs.getString("moto_bt_address", null)
                     if (targetAddress == null || device?.address == targetAddress) {
-                        // Motorcycle BT disconnected → stop self
-                        stopSelf()
+                        // Motorcycle BT disconnected — stop after a grace period
+                        // (tolerates a brief reconnect while riding).
+                        scheduleStopAfter(30_000L)
                     }
                 }
                 Intent.ACTION_POWER_DISCONNECTED -> {
-                    // Unplugged → stop self
-                    stopSelf()
+                    // Unplugged — stop after a grace period
+                    scheduleStopAfter(30_000L)
                 }
             }
         }
+    }
+
+    private fun scheduleStopAfter(delayMs: Long) {
+        stopRunnable?.let { handler.removeCallbacks(it) }
+        stopRunnable = Runnable {
+            // Only stop if the ride conditions are clearly no longer met.
+            if (!RideCondition.isRideActive(this@DashboardService)) {
+                android.util.Log.d(TAG, "Stop conditions confirmed — stopping service")
+                stopSelf()
+            } else {
+                android.util.Log.d(TAG, "Conditions still met — keeping service alive")
+            }
+        }
+        handler.postDelayed(stopRunnable!!, delayMs)
     }
 
     // ─── Lifecycle ────────────────────────────────────────────────────────────
@@ -198,6 +216,8 @@ class DashboardService : Service(), SensorEventListener {
         }
 
         android.util.Log.d(TAG, "=== Service fully started ===")
+        // Schedule the watchdog to restart us if we get killed unexpectedly.
+        ServiceWatchdog.schedule(this@DashboardService)
         return START_STICKY // Restart if killed while the ride is still active
     }
 
@@ -217,6 +237,7 @@ class DashboardService : Service(), SensorEventListener {
 
     override fun onDestroy() {
         started = false
+        stopRunnable?.let { handler.removeCallbacks(it) }
         stopLocationUpdates()
         stopCompassSensor()
         weatherJob?.cancel()
@@ -461,6 +482,13 @@ class DashboardService : Service(), SensorEventListener {
     // ─── Widget Refresh ───────────────────────────────────────────────────────
 
     private fun refreshWidgets() {
+        // Throttle widget updates to at most once every 3 seconds to avoid
+        // triggering Android's widget update throttling (which causes the
+        // "instant updates followed by freezing" behavior).
+        val now = System.currentTimeMillis()
+        if (now - lastWidgetRefresh < 3_000L) return
+        lastWidgetRefresh = now
+
         serviceScope.launch {
             val appWidgetManager = AppWidgetManager.getInstance(this@DashboardService)
 

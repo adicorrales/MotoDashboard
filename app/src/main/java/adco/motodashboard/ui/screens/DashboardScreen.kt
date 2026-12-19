@@ -43,10 +43,11 @@ fun DashboardScreen(
     onWeatherPopRefreshChanged: (Int) -> Unit,
     onHibernationToggled: (Boolean) -> Unit,
     onMotoBtChanged: (String?) -> Unit,
+    onMapZoomChanged: (Int) -> Unit,
     onForceServiceStart: () -> Unit = {}
 ) {
     var selectedTab by remember { mutableStateOf(0) }
-    val tabs = listOf("Widgets", "Theme", "Speed Dials", "Connection", "Compass")
+    val tabs = listOf("Widgets", "Theme", "Speed Dials", "Connection", "Navigation")
 
     val widgetNames = mapOf(
         "speedometer" to "Speedometer & Trip Meter",
@@ -116,7 +117,7 @@ fun DashboardScreen(
                 1 -> ThemeTab(settings.accentColor, onAccentColorChanged)
                 2 -> SpeedDialTab(settings, onSpeedDialChanged)
                 3 -> ConnectionTab(settings, onHibernationToggled, onMotoBtChanged, onForceServiceStart)
-                4 -> CompassTab(settings, onCompassModeChanged, onCompassOffsetChanged)
+                4 -> NavigationTab(settings, onCompassModeChanged, onCompassOffsetChanged, onMapZoomChanged)
             }
         }
     }
@@ -350,10 +351,11 @@ fun SpeedDialTab(settings: DashboardSettings, onSpeedDialChanged: (Int, String, 
 }
 
 @Composable
-fun CompassTab(
+fun NavigationTab(
     settings: DashboardSettings,
     onCompassModeChanged: (String) -> Unit,
-    onCompassOffsetChanged: (Int) -> Unit
+    onCompassOffsetChanged: (Int) -> Unit,
+    onMapZoomChanged: (Int) -> Unit
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -362,13 +364,13 @@ fun CompassTab(
     ) {
         item {
             Text(
-                "Compass",
+                "Navigation",
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.primary
             )
             Spacer(modifier = Modifier.height(4.dp))
             Text(
-                "The compass assumes the phone screen faces you while riding (the bike's forward direction is the back of the phone). If the heading is off, adjust the manual offset below.",
+                "Compass and map settings. The compass assumes the phone screen faces you while riding (the bike's forward direction is the back of the phone).",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -469,6 +471,72 @@ fun CompassTab(
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text("Reset to 0°")
+                    }
+                }
+            }
+        }
+
+        // Map tile zoom level
+        item {
+            Card(
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Icon(
+                            Icons.Rounded.Map,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Map Tile Zoom",
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = "Detail level of the map tiles (not the widget size)",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                    val zoomLevels = listOf(
+                        13 to "City (13)",
+                        14 to "Neighborhood (14)",
+                        15 to "Streets (15)",
+                        16 to "Detailed (16)",
+                        17 to "Very detailed (17)",
+                        18 to "Maximum (18)"
+                    )
+                    zoomLevels.forEach { (zoom, label) ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { onMapZoomChanged(zoom) }
+                                .padding(vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            RadioButton(
+                                selected = settings.mapZoomLevel == zoom,
+                                onClick = { onMapZoomChanged(zoom) }
+                            )
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
                     }
                 }
             }

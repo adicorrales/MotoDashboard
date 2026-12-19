@@ -45,13 +45,11 @@ class MotoBtReceiver : BroadcastReceiver() {
                 }
             }
             BluetoothDevice.ACTION_ACL_DISCONNECTED -> {
-                val prefs = context.getSharedPreferences(DashboardService.PREFS_NAME, Context.MODE_PRIVATE)
-                val targetAddress = prefs.getString("moto_bt_address", null)
-
-                // Stop only if it is the configured motorcycle device that left.
-                if (targetAddress.isNullOrBlank() || address == targetAddress) {
-                    DashboardService.stop(context)
-                }
+                // Intentionally do NOT stop the service here. DashboardService's
+                // internal eventReceiver handles the disconnect with a 30s grace
+                // period (re-checking the connection before stopping) so a brief
+                // BT reconnect while riding doesn't kill the service. Stopping
+                // immediately here was the cause of "service dies in seconds".
             }
         }
     }

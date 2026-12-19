@@ -27,7 +27,8 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
             compassDisplayMode = "cardinal",
             weatherPopRefreshMinutes = 30,
             hibernationEnabled = true,
-            motoBtAddress = null
+            motoBtAddress = null,
+            mapZoomLevel = 16
         )
     )
 
@@ -81,6 +82,13 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
     fun setMotoBtAddress(address: String?) {
         viewModelScope.launch {
             preferences.setMotoBtAddress(address)
+        }
+    }
+
+    fun setMapZoomLevel(zoom: Int) {
+        viewModelScope.launch {
+            preferences.setMapZoomLevel(zoom)
+            forceImmediateRefresh()
         }
     }
 
