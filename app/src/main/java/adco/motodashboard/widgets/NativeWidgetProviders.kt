@@ -168,13 +168,21 @@ class RideStatusWidgetProvider : AppWidgetProvider() {
                 String.format(Locale.US, "%02d:%02d", ms / 3600000, (ms % 3600000) / 60000)
             } else "00:00"
             val gpsStatus = prefs.getString("gps_status", "NO FIX") ?: "NO FIX"
+            val gpsFixed = prefs.getBoolean("gps_fixed", false)
             val accent = prefs.getInt("accent_color", 0xFF00D2FF.toInt())
+
+            val gpsColor = when {
+                gpsFixed -> 0xFF00FF88.toInt()                        // green: locked
+                gpsStatus.startsWith("LOW ACC") -> 0xFFFFB300.toInt() // amber: poor accuracy
+                else -> 0xFFFF5555.toInt()                            // red: no fix / no permission
+            }
 
             for (id in appWidgetIds) {
                 val views = RemoteViews(context.packageName, R.layout.widget_ride_status)
                 views.setTextViewText(R.id.ride_max, "$maxSpeed")
                 views.setTextViewText(R.id.ride_time, duration)
                 views.setTextViewText(R.id.ride_gps, gpsStatus)
+                views.setTextColor(R.id.ride_gps, gpsColor)
                 applyAccent(views, accent)
                 appWidgetManager.updateAppWidget(id, views)
             }

@@ -133,6 +133,13 @@ class DashboardService : Service(), SensorEventListener {
         if (!prefs.contains("ride_start_time")) {
             prefs.edit().putLong("ride_start_time", System.currentTimeMillis()).apply()
         }
+
+        // Clear any stale GPS status left over from a previous app version so the
+        // widget never shows an outdated format (e.g. the old "FIXED • 3m" string).
+        prefs.edit()
+            .putString("gps_status", "NO FIX")
+            .putBoolean("gps_fixed", false)
+            .apply()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -314,13 +321,13 @@ class DashboardService : Service(), SensorEventListener {
         editor.putFloat("latitude", location.latitude.toFloat())
         editor.putFloat("longitude", location.longitude.toFloat())
 
-        // GPS status
+        // GPS status: the green color already signals "locked", so show only the
+        // accuracy when fixed; keep the label only for poor accuracy.
         val acc = location.accuracy.toInt()
-        val status = when {
-            acc < 30 -> "FIXED • ${acc}m"
-            else -> "LOW ACC • ${acc}m"
-        }
+        val fixed = acc < 30
+        val status = if (fixed) "${acc}m" else "LOW ACC • ${acc}m"
         editor.putString("gps_status", status)
+        editor.putBoolean("gps_fixed", fixed)
 
         // Ride duration
         val rideStart = prefs.getLong("ride_start_time", System.currentTimeMillis())

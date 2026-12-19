@@ -68,25 +68,28 @@
 
             <LinearLayout
                 android:layout_width="0dp"
-                android:layout_height="wrap_content"
+                android:layout_height="45dp"
                 android:layout_weight="1"
-                android:orientation="vertical"
-                android:gravity="center">
+                android:gravity="center"
+                android:orientation="vertical">
+
                 <TextView
                     android:id="@+id/ride_gps_label"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
+                    android:text="GPS"
                     android:textColor="#808090"
-                    android:textSize="11sp"
-                    android:text="GPS" />
+                    android:textSize="11sp" />
+
                 <TextView
                     android:id="@+id/ride_gps"
                     android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:textColor="#00FF88"
+                    android:layout_height="30dp"
+                    android:gravity="center_vertical"
+                    android:text="NO FIX"
+                    android:textColor="#FF5555"
                     android:textSize="14sp"
-                    android:textStyle="bold"
-                    android:text="NO FIX" />
+                    android:textStyle="bold" />
             </LinearLayout>
         </LinearLayout>
 
